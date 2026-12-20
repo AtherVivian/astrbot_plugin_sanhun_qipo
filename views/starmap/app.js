@@ -64,30 +64,57 @@ function mulberry(seed) {
 }
 
 // ---------------- 星空背景 ----------------
+// 星空：星星分布在一个无限远的天球上，随视角一起转动
+const SKY = [];
+(function buildSky() {
+  const rnd = mulberry(20261220);
+  for (let i = 0; i < 9000; i++) {
+    const u = rnd() * 2 - 1;
+    const t = rnd() * Math.PI * 2;
+    const s = Math.sqrt(1 - u * u);
+    const big = rnd() < 0.07;
+    const tint = rnd();
+    const a = big ? 0.75 + rnd() * 0.25 : 0.3 + rnd() * 0.5;
+    SKY.push({
+      d: [s * Math.cos(t), u, s * Math.sin(t)],
+      r: big ? 0.9 + rnd() * 1.3 : 0.35 + rnd() * 0.7,
+      c: tint < 0.55 ? `rgba(255,255,255,${a.toFixed(2)})` : tint < 0.85 ? `rgba(178,196,255,${a.toFixed(2)})` : `rgba(140,150,235,${a.toFixed(2)})`,
+    });
+  }
+})();
+
 function drawSky() {
   const c = $("sky");
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = window.innerWidth;
   const h = window.innerHeight;
-  c.width = w * dpr;
-  c.height = h * dpr;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+  }
   const g = c.getContext("2d");
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.fillStyle = "#000";
   g.fillRect(0, 0, w, h);
-  const rnd = mulberry(20261220);
-  const n = Math.round((w * h) / 520);
-  for (let i = 0; i < n; i++) {
-    const x = rnd() * w;
-    const y = rnd() * h;
-    const big = rnd() < 0.08;
-    const r = big ? 0.9 + rnd() * 1.3 : 0.35 + rnd() * 0.7;
-    const tint = rnd();
-    const a = big ? 0.75 + rnd() * 0.25 : 0.3 + rnd() * 0.5;
-    g.fillStyle = tint < 0.55 ? `rgba(255,255,255,${a})` : tint < 0.85 ? `rgba(178,196,255,${a})` : `rgba(140,150,235,${a})`;
-    g.beginPath();
-    g.ellipse(x, y, r * (big ? 1.25 : 1), r, rnd() * Math.PI, 0, Math.PI * 2);
-    g.fill();
+  const f = Math.max(w, h) * 0.75;
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  for (const st of SKY) {
+    const [x, y, z] = st.d;
+    const x1 = x * cy + z * sy;
+    const z1 = -x * sy + z * cy;
+    const y2 = y * cp - z1 * sp;
+    const z2 = y * sp + z1 * cp;
+    if (z2 <= 0.05) continue; // 在身后
+    const px = w / 2 + (x1 / z2) * f;
+    const py = h / 2 + (y2 / z2) * f;
+    if (px < -3 || py < -3 || px > w + 3 || py > h + 3) continue;
+    g.fillStyle = st.c;
+    if (st.r > 0.9) {
+      g.beginPath();
+      g.arc(px, py, st.r, 0, Math.PI * 2);
+      g.fill();
+    } else g.fillRect(px - st.r, py - st.r, st.r * 2, st.r * 2);
   }
 }
 
@@ -146,109 +173,317 @@ function emblemSvg(kind) {
   return svg;
 }
 
-// ---------------- 主页 ----------------
-function renderHome() {
+// ---------------- 主页：3D 星图 ----------------
+// 每个天体都有三维坐标（以“我”为原点），用透视投影画到 1366×768 的画布上；
+// 拖动旋转、滚轮缩放、松手后有惯性，闲置时缓慢自转。天体本身始终正对屏幕（公告板）。
+const VIEW = { cx: 683, cy: 390 };
+const cam = (window.__cam = { yaw: 0, pitch: 0, dist: 1000, vYaw: 0, vPitch: 0, dragging: false, moved: false, hovering: false, lastInput: 0 });
+const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const bodies = []; // { key, kind, p:[x,y,z], r, g, label() }
+const linkPairs = []; // [bodyA, bodyB]
+let hovered = null;
+let rafId = 0;
+
+function pos3(x2, y2, z) {
+  return [x2 - CENTER.x, y2 - CENTER.y, z];
+}
+const Z = { alpha: -60, beta_l: 150, beta_r: -170, 喜: 210, 怒: -230, 惧: 120, 哀: -260, 爱: 190, 恶: -120, 欲: 260 };
+
+function project(p) {
+  const [x, y, z] = p;
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+  const x1 = x * cy + z * sy;
+  const z1 = -x * sy + z * cy;
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const y2 = y * cp - z1 * sp;
+  const z2 = y * sp + z1 * cp;
+  const s = cam.dist / (cam.dist + z2);
+  return { x: VIEW.cx + x1 * s, y: VIEW.cy + y2 * s, s, z: z2 };
+}
+
+function buildHome() {
   ensureGradients();
   const links = $("links");
   const nodes = $("nodes");
   links.innerHTML = "";
   nodes.innerHTML = "";
+  bodies.length = 0;
+  linkPairs.length = 0;
   links.setAttribute("class", "links");
-  const line = (a, b, cut = 0) => {
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const len = Math.hypot(dx, dy) || 1;
-    const ca = (a.cut ?? cut) / len;
-    const cb = (b.cut ?? cut) / len;
-    links.appendChild(el("line", { x1: a.x + dx * ca, y1: a.y + dy * ca, x2: b.x - dx * cb, y2: b.y - dy * cb }));
-  };
-  const C = { ...CENTER, cut: 58 };
-  for (const s of Object.values(STARS)) line(C, { ...s, cut: s.r * 0.25 });
-  for (const w of Object.values(WISPS)) line(C, { ...w, cut: 26 });
-  // 三魂之间的连线
-  line({ x: STARS.alpha.x - 75, y: STARS.alpha.y + 105 }, { x: STARS.beta_l.x + 55, y: STARS.beta_l.y - 70 });
-  line({ x: STARS.alpha.x + 90, y: STARS.alpha.y + 100 }, { x: STARS.beta_r.x - 40, y: STARS.beta_r.y - 60 });
-  line({ x: STARS.beta_l.x + 68, y: STARS.beta_l.y + 2 }, { x: STARS.beta_r.x - 66, y: STARS.beta_r.y - 2 });
 
-  const emo = Object.fromEntries((state.overview?.emotions || []).map((e) => [e.name, e.value]));
-  // 七魄
-  for (const [name, w] of Object.entries(WISPS)) {
-    const v = emo[name] ?? 0;
-    const g = el("g", { class: "node wisp", transform: `translate(${w.x},${w.y})`, tabindex: "0", "aria-label": `${name}：${Math.round(v)}` });
-    const body = el("g", { class: "body", opacity: (0.14 + 0.86 * Math.max(0, Math.min(100, v)) / 100).toFixed(2) });
-    body.appendChild(wispGraphic(name, 1.15));
-    g.appendChild(body);
-    g.appendChild(el("rect", { x: -32, y: -34, width: 64, height: 66, fill: "transparent" }));
-    bindHover(g, { x: w.x, y: w.y, r: 38 }, `${name}：${Math.round(v)}`);
-    nodes.appendChild(g);
-  }
-  // 三魂
-  for (const [key, s] of Object.entries(STARS)) {
-    const g = el("g", { class: "node star", transform: `translate(${s.x},${s.y})`, tabindex: "0", role: "button", "aria-label": s.title });
-    const body = el("g", { class: "body" });
-    body.appendChild(starGraphic(key, s.r));
-    g.appendChild(body);
-    g.appendChild(el("circle", { r: s.r * 0.55, fill: "transparent" }));
-    bindHover(g, { x: s.x, y: s.y, r: s.r * 0.98 }, s.title);
-    const go = () => openSoul(key, g);
-    g.addEventListener("click", go);
-    g.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), go()));
-    nodes.appendChild(g);
-  }
-  // 我
-  const me = el("g", { class: "node planet", transform: `translate(${CENTER.x},${CENTER.y})`, tabindex: "0", role: "button", "aria-label": "我" });
+  const me = { key: "me", kind: "planet", p: [0, 0, 0], r: 70, label: () => "我" };
+  const g = el("g", { class: "node planet", tabindex: "0", role: "button", "aria-label": "我" });
   const body = el("g", { class: "body" });
   body.appendChild(planetGraphic(56));
-  me.appendChild(body);
-  bindHover(me, { x: CENTER.x, y: CENTER.y, r: 70 }, "我");
-  const goSelf = () => openSelf(me);
-  me.addEventListener("click", goSelf);
-  me.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), goSelf()));
-  nodes.appendChild(me);
+  g.appendChild(body);
+  me.g = g;
+  bindNode(g, me, () => openSelf(g));
+  bodies.push(me);
 
+  const stars = {};
+  for (const [key, s] of Object.entries(STARS)) {
+    const b = { key, kind: "star", p: pos3(s.x, s.y, Z[key]), r: s.r * 0.98, label: () => s.title };
+    const n = el("g", { class: "node star", tabindex: "0", role: "button", "aria-label": s.title });
+    const bd = el("g", { class: "body" });
+    bd.appendChild(starGraphic(key, s.r));
+    n.appendChild(bd);
+    n.appendChild(el("circle", { r: s.r * 0.55, fill: "transparent" }));
+    b.g = n;
+    bindNode(n, b, () => openSoul(key, n));
+    bodies.push(b);
+    stars[key] = b;
+    linkPairs.push([me, b, 58, s.r * 0.25]);
+  }
+  for (const [name, w] of Object.entries(WISPS)) {
+    const b = { key: name, kind: "wisp", p: pos3(w.x, w.y, Z[name]), r: 38, label: () => `${name}：${Math.round(emoValue(name))}` };
+    const n = el("g", { class: "node wisp", tabindex: "0" });
+    const bd = el("g", { class: "body" });
+    bd.appendChild(wispGraphic(name, 1.15));
+    n.appendChild(bd);
+    n.appendChild(el("rect", { x: -32, y: -34, width: 64, height: 66, fill: "transparent" }));
+    b.g = n;
+    b.bodyEl = bd;
+    bindNode(n, b, null);
+    bodies.push(b);
+    linkPairs.push([me, b, 58, 26]);
+  }
+  linkPairs.push([stars.alpha, stars.beta_l, 40, 34], [stars.alpha, stars.beta_r, 40, 34], [stars.beta_l, stars.beta_r, 34, 34]);
+  for (const pair of linkPairs) {
+    pair.line = el("line");
+    links.appendChild(pair.line);
+  }
+  bodies.forEach((b) => nodes.appendChild(b.g));
+  refreshValues();
+  frame3d();
+}
+
+function emoValue(name) {
+  const e = (state.overview?.emotions || []).find((x) => x.name === name);
+  return e ? e.value : 0;
+}
+
+function refreshValues() {
+  for (const b of bodies) {
+    if (b.kind !== "wisp") continue;
+    const v = Math.max(0, Math.min(100, emoValue(b.key)));
+    b.bodyEl.setAttribute("opacity", (0.14 + (0.86 * v) / 100).toFixed(2));
+    b.g.setAttribute("aria-label", b.label());
+  }
+  if (hovered) showHover(hovered);
   const o = state.overview;
-  $("homeFoot").textContent = o ? `${o.name} · ${modeName(o.mode)}` : "";
+  $("homeFoot").textContent = (o ? `${o.name} · ${modeName(o.mode)} · ` : "") + "拖动旋转 · 滚轮缩放 · 双击空白处复位";
+}
+
+/** 画一帧：投影所有天体与连线，并按远近排序 */
+function frame3d() {
+  for (const b of bodies) {
+    b.q = project(b.p);
+    const fade = Math.max(0.35, Math.min(1, 1.15 - b.q.z / 900));
+    b.g.setAttribute("transform", `translate(${b.q.x.toFixed(1)},${b.q.y.toFixed(1)}) scale(${b.q.s.toFixed(3)})`);
+    b.g.style.opacity = fade.toFixed(2);
+  }
+  for (const pair of linkPairs) {
+    const [a, b, ca, cb] = pair;
+    const dx = b.q.x - a.q.x;
+    const dy = b.q.y - a.q.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ka = Math.min(0.45, (ca * a.q.s) / len);
+    const kb = Math.min(0.45, (cb * b.q.s) / len);
+    const ln = pair.line;
+    ln.setAttribute("x1", (a.q.x + dx * ka).toFixed(1));
+    ln.setAttribute("y1", (a.q.y + dy * ka).toFixed(1));
+    ln.setAttribute("x2", (b.q.x - dx * kb).toFixed(1));
+    ln.setAttribute("y2", (b.q.y - dy * kb).toFixed(1));
+    ln.style.opacity = Math.max(0.25, Math.min(0.8, 0.9 - (a.q.z + b.q.z) / 1800)).toFixed(2);
+  }
+  // 远的先画，近的后画
+  const order = [...bodies].sort((a, b) => b.q.z - a.q.z);
+  const nodes = $("nodes");
+  if (order.some((b, i) => nodes.children[i] !== b.g)) order.forEach((b) => nodes.appendChild(b.g));
+  if (hovered) showHover(hovered);
+  drawSky();
+}
+
+function tick() {
+  rafId = 0;
+  if (state.view !== "home" || document.hidden) return;
+  let moving = false;
+  if (!cam.dragging) {
+    if (Math.abs(cam.vYaw) > 0.00005 || Math.abs(cam.vPitch) > 0.00005) {
+      cam.yaw += cam.vYaw;
+      cam.pitch = clampPitch(cam.pitch + cam.vPitch);
+      cam.vYaw *= 0.94;
+      cam.vPitch *= 0.94;
+      moving = true;
+    } else if (!REDUCED && !cam.hovering && performance.now() - cam.lastInput > 2500) {
+      cam.yaw += 0.0012; // 闲置时缓慢自转
+      moving = true;
+    }
+  }
+  if (moving) frame3d();
+  rafId = requestAnimationFrame(tick);
+}
+function startLoop() {
+  if (!rafId) rafId = requestAnimationFrame(tick);
+}
+function clampPitch(p) {
+  return Math.max(-1.2, Math.min(1.2, p));
+}
+
+function renderHome() {
+  if (!bodies.length) buildHome();
+  else {
+    refreshValues();
+    frame3d();
+  }
+  startLoop();
 }
 
 function modeName(m) {
   return { AWAKE: "清醒", ASLEEP: "睡眠中", WORLD_AUTOPILOT: "MC 离线" }[m] || m;
 }
 
-/** 悬停：四角取景框 + 引线 + 名称 / 数值 */
-function bindHover(node, box, text) {
-  const show = () => {
-    const { x, y, r } = box;
-    const L = r * 0.34;
-    const a = x - r;
-    const b = y - r;
-    const c = x + r;
-    const d = y + r;
-    $("hoverCorners").setAttribute(
-      "d",
-      `M${a},${b + L}V${b}H${a + L} M${c - L},${b}H${c}V${b + L} M${a},${d - L}V${d}H${a + L} M${c - L},${d}H${c}V${d - L}`,
-    );
-    const toLeft = x > 1150;
-    const lx1 = toLeft ? a : c;
-    const ly1 = b + r * 0.35;
-    const lx2 = toLeft ? a - 70 : c + 70;
-    const ly2 = b - 6;
-    const lead = $("hoverLead");
-    lead.setAttribute("x1", lx1);
-    lead.setAttribute("y1", ly1);
-    lead.setAttribute("x2", lx2);
-    lead.setAttribute("y2", ly2);
-    const t = $("hoverText");
-    t.textContent = text;
-    t.setAttribute("x", toLeft ? lx2 - 8 : lx2 + 8);
-    t.setAttribute("y", ly2 + 8);
-    t.setAttribute("text-anchor", toLeft ? "end" : "start");
-    $("hover").setAttribute("opacity", "1");
+/** 悬停：四角取景框 + 引线 + 名称 / 数值（跟随天体移动） */
+function showHover(b) {
+  const r = b.r * b.q.s;
+  const { x, y } = b.q;
+  const L = r * 0.34;
+  const a = x - r, t = y - r, c = x + r, d = y + r;
+  $("hoverCorners").setAttribute(
+    "d",
+    `M${a},${t + L}V${t}H${a + L} M${c - L},${t}H${c}V${t + L} M${a},${d - L}V${d}H${a + L} M${c - L},${d}H${c}V${d - L}`,
+  );
+  const toLeft = x > 1150;
+  const lx1 = toLeft ? a : c;
+  const ly1 = t + r * 0.35;
+  const lx2 = toLeft ? a - 70 : c + 70;
+  const ly2 = t - 6;
+  const lead = $("hoverLead");
+  lead.setAttribute("x1", lx1);
+  lead.setAttribute("y1", ly1);
+  lead.setAttribute("x2", lx2);
+  lead.setAttribute("y2", ly2);
+  const tx = $("hoverText");
+  tx.textContent = b.label();
+  tx.setAttribute("x", toLeft ? lx2 - 8 : lx2 + 8);
+  tx.setAttribute("y", ly2 + 8);
+  tx.setAttribute("text-anchor", toLeft ? "end" : "start");
+  $("hover").setAttribute("opacity", "1");
+}
+
+function bindNode(node, b, go) {
+  const enter = () => {
+    hovered = b;
+    cam.hovering = true;
+    showHover(b);
   };
-  const hide = () => $("hover").setAttribute("opacity", "0");
-  node.addEventListener("pointerenter", show);
-  node.addEventListener("pointerleave", hide);
-  node.addEventListener("focus", show);
-  node.addEventListener("blur", hide);
+  const leave = () => {
+    if (hovered === b) hovered = null;
+    cam.hovering = false;
+    $("hover").setAttribute("opacity", "0");
+  };
+  node.addEventListener("pointerenter", () => !cam.dragging && enter());
+  node.addEventListener("pointerleave", leave);
+  node.addEventListener("focus", enter);
+  node.addEventListener("blur", leave);
+  if (go) {
+    node.addEventListener("click", () => {
+      if (cam.moved) return; // 刚刚是在拖动旋转，不算点击
+      go();
+    });
+    node.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), go()));
+  }
+}
+
+// 拖动旋转 / 滚轮缩放 / 方向键
+function bindOrbit() {
+  const map = $("map");
+  let last = null;
+  let start = null;
+  map.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    start = last = { x: e.clientX, y: e.clientY, t: performance.now() };
+    cam.moved = false;
+    cam.vYaw = cam.vPitch = 0;
+  });
+  map.addEventListener("pointermove", (e) => {
+    if (!start) return;
+    if (!cam.dragging) {
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 5) return;
+      cam.dragging = true;
+      cam.moved = true;
+      map.setPointerCapture(e.pointerId);
+      map.classList.add("grabbing");
+      $("hover").setAttribute("opacity", "0");
+      hovered = null;
+    }
+    const now = performance.now();
+    const dx = e.clientX - last.x;
+    const dy = e.clientY - last.y;
+    const k = 0.006;
+    cam.yaw += dx * k;
+    cam.pitch = clampPitch(cam.pitch + dy * k);
+    const dt = Math.max(8, now - last.t);
+    cam.vYaw = ((dx * k) / dt) * 16;
+    cam.vPitch = ((dy * k) / dt) * 16;
+    last = { x: e.clientX, y: e.clientY, t: now };
+    cam.lastInput = now;
+    frame3d();
+  });
+  const end = () => {
+    if (!start) return;
+    start = null;
+    cam.dragging = false;
+    cam.lastInput = performance.now();
+    map.classList.remove("grabbing");
+    if (performance.now() - last.t > 80) cam.vYaw = cam.vPitch = 0;
+    setTimeout(() => (cam.moved = false), 0); // 让紧随其后的 click 先看到 moved
+  };
+  map.addEventListener("pointerup", end);
+  map.addEventListener("pointercancel", end);
+  map.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      cam.dist = Math.max(520, Math.min(2200, cam.dist * Math.exp(e.deltaY * 0.0012)));
+      cam.lastInput = performance.now();
+      frame3d();
+    },
+    { passive: false },
+  );
+  map.addEventListener("dblclick", (e) => {
+    if (e.target.closest(".node")) return;
+    resetView();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (state.view !== "home" || !$("confirm").hidden) return;
+    const step = 0.08;
+    const k = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (!k) return;
+    e.preventDefault();
+    cam.yaw += k[0];
+    cam.pitch = clampPitch(cam.pitch + k[1]);
+    cam.lastInput = performance.now();
+    frame3d();
+  });
+}
+
+function resetView() {
+  const from = { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist };
+  const to = { yaw: Math.round(from.yaw / (2 * Math.PI)) * 2 * Math.PI, pitch: 0, dist: 1000 };
+  const t0 = performance.now();
+  cam.vYaw = cam.vPitch = 0;
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / 600);
+    const e = 1 - Math.pow(1 - k, 3);
+    cam.yaw = from.yaw + (to.yaw - from.yaw) * e;
+    cam.pitch = from.pitch + (to.pitch - from.pitch) * e;
+    cam.dist = from.dist + (to.dist - from.dist) * e;
+    cam.lastInput = now;
+    frame3d();
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 async function loadOverview() {
@@ -764,7 +999,8 @@ window.addEventListener("resize", () => {
   drawWires("self");
 });
 
-drawSky();
+bindOrbit();
+document.addEventListener("visibilitychange", () => !document.hidden && state.view === "home" && startLoop());
 renderHome();
 await bridge.ready();
 await loadOverview();

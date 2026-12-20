@@ -194,3 +194,5 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+#map { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+#map.grabbing, #map.grabbing .node { cursor: grabbing; }
