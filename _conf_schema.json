@@ -1,0 +1,156 @@
+{
+  "alpha_provider": {
+    "type": "string",
+    "description": "α（本我 / 高频执行者）使用的模型",
+    "hint": "留空则使用当前默认对话模型。α 负责生存响应、日常对话与执行。",
+    "default": "",
+    "_special": "select_provider"
+  },
+  "beta_l_provider": {
+    "type": "string",
+    "description": "βL（左脑 / 逻辑与裁决官）使用的模型",
+    "hint": "负责逻辑审核、可行性、风险否决、记忆权重裁定。留空则回退到 α 模型。",
+    "default": "",
+    "_special": "select_provider"
+  },
+  "beta_r_provider": {
+    "type": "string",
+    "description": "βR（右脑 / 创造与灵感）使用的模型",
+    "hint": "负责设计、写作、建筑构思与无聊时的自主创作。留空则回退到 α 模型。",
+    "default": "",
+    "_special": "select_provider"
+  },
+  "alpha_effort": {
+    "type": "string",
+    "description": "α（本我） 思考强度",
+    "hint": "低：凭直觉快速回答；高：先仔细推敲再回答（更慢）。",
+    "default": "中",
+    "options": [
+      "低",
+      "中",
+      "高"
+    ]
+  },
+  "beta_l_effort": {
+    "type": "string",
+    "description": "βL（自我） 思考强度",
+    "hint": "低：凭直觉快速回答；高：先仔细推敲再回答（更慢）。",
+    "default": "中",
+    "options": [
+      "低",
+      "中",
+      "高"
+    ]
+  },
+  "beta_r_effort": {
+    "type": "string",
+    "description": "βR（超我） 思考强度",
+    "hint": "低：凭直觉快速回答；高：先仔细推敲再回答（更慢）。",
+    "default": "中",
+    "options": [
+      "低",
+      "中",
+      "高"
+    ]
+  },
+  "emotion_appraisal": {
+    "type": "string",
+    "description": "七魄情感评估方式",
+    "hint": "llm：每轮对话后由 α 用一次短请求评估；rule：只用关键词规则（零额外开销）；off：关闭。",
+    "default": "llm",
+    "options": [
+      "llm",
+      "rule",
+      "off"
+    ]
+  },
+  "emotion_decay_per_hour": {
+    "type": "float",
+    "description": "情感每小时向基线回落的比例（0–1）",
+    "default": 0.08
+  },
+  "boredom_threshold": {
+    "type": "int",
+    "description": "无聊值触发阈值",
+    "default": 100
+  },
+  "boredom_idle_start_minutes": {
+    "type": "int",
+    "description": "连续无交互多少分钟后才开始算作闲置",
+    "default": 60
+  },
+  "desire_review_hours": {
+    "type": "int",
+    "description": "α 复盘记忆、整理“欲”的间隔（小时）",
+    "default": 6
+  },
+  "review_intensity": {
+    "type": "string",
+    "description": "复盘强度（自省）",
+    "hint": "关：不自动自省；低：每 48 小时、翻 4 条记忆；中：每 24 小时、8 条；高：每 12 小时、15 条。性格会随自省循序渐进地变化。",
+    "default": "中",
+    "options": [
+      "关",
+      "低",
+      "中",
+      "高"
+    ]
+  },
+  "proactive_targets": {
+    "type": "list",
+    "description": "主动消息发送目标（unified_msg_origin）",
+    "hint": "在目标聊天中发送 /魂 绑定 即可自动加入。",
+    "default": []
+  },
+  "proactive_min_interval_minutes": {
+    "type": "int",
+    "description": "两次主动发言的最小间隔（分钟），由 Policy Gate 执行",
+    "default": 90
+  },
+  "gate_banned_words": {
+    "type": "list",
+    "description": "Policy Gate 外发屏蔽词",
+    "default": []
+  },
+  "gate_max_message_length": {
+    "type": "int",
+    "description": "单条外发消息最大长度",
+    "default": 800
+  },
+  "mc_enabled": {
+    "type": "bool",
+    "description": "启用 Minecraft《与你同行》桥接",
+    "default": true
+  },
+  "mc_host": {
+    "type": "string",
+    "description": "桥接服务监听地址",
+    "default": "0.0.0.0"
+  },
+  "mc_port": {
+    "type": "int",
+    "description": "桥接服务端口（模组配置里填写同一端口）",
+    "default": 6190
+  },
+  "mc_token": {
+    "type": "string",
+    "description": "桥接密钥（模组配置里填写同一密钥）",
+    "default": "change-me",
+    "secret": true
+  },
+  "mc_offline_seconds": {
+    "type": "int",
+    "description": "超过多少秒没有收到模组同步即视为 MC 离线",
+    "default": 60
+  },
+  "mc_allow_attack_players": {
+    "type": "bool",
+    "description": "Policy Gate：允许 AI 在 MC 中攻击玩家",
+    "default": false
+  },
+  "mc_max_build_blocks": {
+    "type": "int",
+    "description": "Policy Gate：单次建造最多方块数",
+    "default": 400
+  }
+}

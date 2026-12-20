@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>三魂七魄</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="sky" aria-hidden="true"></canvas>
+
+    <!-- 共享图形 -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <filter id="soft" x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="1.1" />
+        </filter>
+        <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+          <feGaussianBlur stdDeviation="6" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+        <filter id="blur3"><feGaussianBlur stdDeviation="3" /></filter>
+        <filter id="blur7" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7" /></filter>
+        <radialGradient id="planetBody" cx="45%" cy="45%" r="60%">
+          <stop offset="0" stop-color="#7a3d8c" />
+          <stop offset="0.45" stop-color="#5a2a78" />
+          <stop offset="0.8" stop-color="#3b3d8f" />
+          <stop offset="1" stop-color="#20214f" stop-opacity="0.2" />
+        </radialGradient>
+        <!-- 四芒星 -->
+        <path id="starShape" d="M0,-100 Q9,-9 100,0 Q9,9 0,100 Q-9,9 -100,0 Q-9,-9 0,-100 Z" />
+        <!-- 魄 -->
+        <path id="wispShape" d="M2,-22 C14,-23 19,-13 14,-5 C10,1 2,1 2,8 C2,12 7,13 11,12 C18,11 21,16 18,21 C13,27 -10,27 -15,20 C-19,14 -14,8 -8,7 C-11,3 -10,-3 -5,-7 C1,-11 3,-15 -1,-16 C-5,-17 -8,-14 -8,-11 C-13,-13 -12,-22 2,-22 Z" />
+      </defs>
+    </svg>
+
+    <!-- ===== 主页：星图 ===== -->
+    <section id="home" class="view">
+      <svg id="map" viewBox="0 0 1366 768" preserveAspectRatio="xMidYMid meet">
+        <defs id="mapDefs"></defs>
+        <g id="links"></g>
+        <g id="nodes"></g>
+        <g id="hover" class="hover" opacity="0">
+          <path id="hoverCorners" fill="none" stroke="#e8e8ea" stroke-width="2" />
+          <line id="hoverLead" stroke="#cfcfd4" stroke-width="2" />
+          <text id="hoverText" fill="#e8e8ea" font-size="26"></text>
+        </g>
+      </svg>
+      <div class="home-foot" id="homeFoot"></div>
+    </section>
+
+    <!-- ===== 本我 / 自我 / 超我 ===== -->
+    <section id="soulView" class="view sub-view" hidden>
+      <button class="back" data-back>返回</button>
+      <h1 id="soulTitle">本我</h1>
+      <div class="emblem" id="soulEmblem"></div>
+      <svg class="wires" id="soulWires"></svg>
+      <div class="scroller" id="soulScroll">
+        <form id="soulForm" class="rows" autocomplete="off" onsubmit="return false"></form>
+      </div>
+    </section>
+
+    <!-- ===== 我 ===== -->
+    <section id="selfView" class="view sub-view" hidden>
+      <button class="back" data-back>返回</button>
+      <h1>我</h1>
+      <h2 id="selfSub"></h2>
+      <div class="emblem planet-emblem" id="selfEmblem" tabindex="0" role="button" aria-label="让AI自己决定">
+        <div class="ask-tip">让AI自己决定</div>
+      </div>
+      <svg class="wires" id="selfWires"></svg>
+      <div class="self-menu" id="selfMenu">
+        <button class="menu-item" data-section="identity"><i class="anchor"></i>身份</button>
+        <button class="menu-item" data-section="appearance"><i class="anchor"></i>外貌</button>
+        <button class="menu-item" data-section="personality"><i class="anchor"></i>性格</button>
+      </div>
+      <div class="scroller" id="selfScroll" hidden>
+        <div id="selfForm" class="self-form"></div>
+      </div>
+    </section>
+
+    <!-- 确认框 -->
+    <div class="modal" id="confirm" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+        <div class="dialog-title" id="confirmTitle">你确定吗？</div>
+        <p id="confirmText"></p>
+        <div class="dialog-btns">
+          <button class="pill-btn ghost" id="confirmNo">取消</button>
+          <button class="pill-btn" id="confirmYes">确定</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="saved" id="savedTip">已保存</div>
+    <div class="toast" id="toast" hidden></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

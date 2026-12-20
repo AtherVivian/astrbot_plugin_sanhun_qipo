@@ -1,0 +1,18 @@
+name: astrbot_plugin_sanhun_qipo
+author: Ather
+repo: https://github.com/AtherVivian/astrbot_plugin_sanhun_qipo
+version: "1.2.0"
+display_name: 三魂-七魄
+short_desc: 三模型（α/βL/βR）自我意识、七魄情感、生理状态与 MC《与你同行》桥接。
+desc: |
+  《三魂-七魄》：为 AI 构建自我定义、三魂（α 本我 / βL 逻辑裁决 / βR 灵感创造）分工、
+  七魄情感数值、疲惫/困意等生理状态，以及 P0–P3 事件优先级调度与统一 Policy Gate。
+  内置 HTTP 桥接服务，与 Minecraft 模组《与你同行》双向同步。
+  与《记忆铭刻》插件联动时，记忆权重统一由 βL 裁定。
+astrbot_version: ">=4.16,<5"
+views:
+  - name: starmap
+    target: plugin_page
+    title: 三魂七魄
+    description: 星图主页：七魄数值、三魂（本我/自我/超我）设置与“我”的自我设定
+    icon: views/starmap/icon.svg
