@@ -489,10 +489,147 @@ function resetView() {
 async function loadOverview() {
   try {
     state.overview = await bridge.apiGet("overview");
+    renderMind();
     if (state.view === "home") renderHome();
   } catch (e) {
     toast(e.message);
   }
+}
+
+// ---------------- 右侧：当前念头 + 七魄雷达图 ----------------
+const SOUL_TAG = {
+  alpha: { name: "本我 α", color: "#e9dccf" },
+  beta_l: { name: "自我 βL", color: "#e7dca8" },
+  beta_r: { name: "超我 βR", color: "#e3b8c8" },
+};
+const RADAR_R = 112;
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const radar = { built: false, shape: null, base: null, dots: [], vals: [], cur: null };
+
+function ago(sec) {
+  if (sec < 60) return "刚刚";
+  if (sec < 3600) return `${Math.floor(sec / 60)} 分钟前`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)} 小时前`;
+  return `${Math.floor(sec / 86400)} 天前`;
+}
+
+function renderThought() {
+  const o = state.overview || {};
+  const t = o.thought;
+  const p = $("thoughtText");
+  const meta = $("thoughtMeta");
+  if (!t || !t.text) {
+    p.className = "empty";
+    p.textContent = "还没有念头。和 TA 聊聊天，念头就会冒出来。";
+    meta.innerHTML = "";
+  } else {
+    const tag = SOUL_TAG[t.source] || { name: t.source || "", color: "#ccc" };
+    const key = `${t.at}|${t.text}`;
+    if (p.dataset.key !== key) {
+      p.dataset.key = key;
+      p.className = "";
+      typeOut(p, t.text, !!radar.thoughtShown);
+      radar.thoughtShown = true;
+    }
+    const when = ago(Math.max(0, (o.now || Date.now() / 1000) - (t.at || 0)));
+    meta.innerHTML = `<span class="who" style="color:${tag.color}">${esc(tag.name)}</span><span>${esc(t.context || "")}</span><span>· ${when}</span>`;
+  }
+  $("thoughtTrail").innerHTML = (o.thoughts || [])
+    .slice(0, 3)
+    .map((x) => `<li title="${esc(x.text)}">${esc(x.text)}</li>`)
+    .join("");
+}
+
+/** 念头逐字浮现（首次载入直接显示） */
+function typeOut(p, text, animate) {
+  clearInterval(typeOut._t);
+  if (!animate || reduceMotion) {
+    p.textContent = text;
+    return;
+  }
+  let i = 0;
+  p.innerHTML = '<span></span><i class="caret"></i>';
+  const span = p.firstChild;
+  typeOut._t = setInterval(() => {
+    i += 1;
+    span.textContent = text.slice(0, i);
+    if (i >= text.length) {
+      clearInterval(typeOut._t);
+      setTimeout(() => p.querySelector(".caret")?.remove(), 1200);
+    }
+  }, 55);
+}
+
+function radarPoint(i, v) {
+  const a = -Math.PI / 2 + (i * 2 * Math.PI) / EMOTION_ORDER.length;
+  const r = (RADAR_R * Math.max(0, Math.min(100, v))) / 100;
+  return [r * Math.cos(a), r * Math.sin(a)];
+}
+const EMOTION_ORDER = ["喜", "怒", "哀", "惧", "爱", "恶", "欲"];
+const poly = (vals) => vals.map((v, i) => radarPoint(i, v).map((n) => n.toFixed(1)).join(",")).join(" ");
+
+function buildRadar() {
+  const svg = $("radar");
+  const defs = el("defs");
+  defs.innerHTML = `<radialGradient id="radarFill" cx="50%" cy="50%" r="60%">
+      <stop offset="0" stop-color="#b48cff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#5a3aa8" stop-opacity="0.28"/></radialGradient>`;
+  svg.appendChild(defs);
+  for (const lv of [25, 50, 75, 100]) svg.appendChild(el("polygon", { class: "grid", points: poly(EMOTION_ORDER.map(() => lv)) }));
+  EMOTION_ORDER.forEach((name, i) => {
+    const [x, y] = radarPoint(i, 100);
+    svg.appendChild(el("line", { class: "axis", x1: 0, y1: 0, x2: x.toFixed(1), y2: y.toFixed(1) }));
+  });
+  radar.base = el("polygon", { class: "base" });
+  radar.shape = el("polygon", { class: "shape" });
+  svg.append(radar.base, radar.shape);
+  EMOTION_ORDER.forEach((name, i) => {
+    const dot = el("circle", { r: 4.2, fill: WISPS[name].c[0], stroke: "#fff", "stroke-width": 1 });
+    svg.appendChild(dot);
+    const [lx, ly] = radarPoint(i, 122);
+    const lbl = el("text", { class: "lbl", x: lx.toFixed(1), y: (ly - 6).toFixed(1) });
+    lbl.textContent = name;
+    const val = el("text", { class: "val", x: lx.toFixed(1), y: (ly + 11).toFixed(1) });
+    svg.append(lbl, val);
+    radar.dots.push(dot);
+    radar.vals.push(val);
+  });
+  radar.built = true;
+}
+
+function drawRadar(vals) {
+  radar.shape.setAttribute("points", poly(vals));
+  vals.forEach((v, i) => {
+    const [x, y] = radarPoint(i, v);
+    radar.dots[i].setAttribute("cx", x.toFixed(1));
+    radar.dots[i].setAttribute("cy", y.toFixed(1));
+    radar.vals[i].textContent = Math.round(v);
+  });
+}
+
+function renderRadar() {
+  if (!radar.built) buildRadar();
+  const emos = state.overview?.emotions || [];
+  const pick = (k) => EMOTION_ORDER.map((n) => Number(emos.find((e) => e.name === n)?.[k] ?? 0));
+  const target = pick("value");
+  radar.base.setAttribute("points", poly(pick("baseline")));
+  $("radar").setAttribute("aria-label", "七魄雷达图：" + EMOTION_ORDER.map((n, i) => `${n}${Math.round(target[i])}`).join("，"));
+  const from = radar.cur || target.map(() => 0);
+  radar.cur = target;
+  if (reduceMotion) return drawRadar(target);
+  const t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / 700);
+    const e = 1 - Math.pow(1 - k, 3);
+    drawRadar(from.map((v, i) => v + (target[i] - v) * e));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function renderMind() {
+  renderThought();
+  renderRadar();
 }
 
 // ---------------- 转场 ----------------
@@ -1004,4 +1141,4 @@ document.addEventListener("visibilitychange", () => !document.hidden && state.vi
 renderHome();
 await bridge.ready();
 await loadOverview();
-setInterval(() => state.view === "home" && !document.hidden && loadOverview(), 30000);
+setInterval(() => state.view === "home" && !document.hidden && loadOverview(), 10000);

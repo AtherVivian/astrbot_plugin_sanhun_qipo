@@ -278,12 +278,19 @@ class SanhunQipo(Star):
                 (
                     f"刚才的{context}：\n对方：{user_text[:500]}\n我：{reply[:500]}\n"
                     f"这件事让你产生了哪些感受？从这些类别中选择并给出强度 0–10：{'、'.join(APPRAISAL_KEYS)}。"
-                    '若感到害怕，填写 fear_trigger（让你害怕的东西）。格式：{"开心": 3, "fear_trigger": ""}'
+                    '若感到害怕，填写 fear_trigger（让你害怕的东西）。'
+                    "再用第一人称写下此刻心里闪过的一句话 thought（不超过 30 字，不要重复刚才说过的话）。"
+                    '格式：{"开心": 3, "fear_trigger": "", "thought": "……"}'
                 ),
                 {},
             )
             if isinstance(res, dict):
                 fear_trigger = str(res.pop("fear_trigger", "") or "")
+                thought = str(res.pop("thought", "") or "")
+                if thought:
+                    async with self.state.lock:
+                        self.state.set_thought(thought, "alpha", context)
+                        self.state.save()
                 appraisal = res
         else:
             for cat, words in RULE_KEYWORDS.items():
@@ -520,9 +527,11 @@ class SanhunQipo(Star):
         if not isinstance(res, dict):
             return
         async with self.state.lock:
-            for item in res.get("new", [])[:3]:
-                if isinstance(item, dict) and item.get("content"):
-                    self.state.add_desire(str(item["content"]), int(item.get("importance", 3)))
+            new_items = [i for i in res.get("new", [])[:3] if isinstance(i, dict) and i.get("content")]
+            for item in new_items:
+                self.state.add_desire(str(item["content"]), int(item.get("importance", 3)))
+            if new_items:
+                self.state.set_thought(f"想{str(new_items[0]['content']).lstrip('想')}", "alpha", "欲望复盘")
             for did in res.get("done", []):
                 self.state.satisfy_desire(str(did))
             self.state.save()
@@ -553,6 +562,9 @@ class SanhunQipo(Star):
                     setattr(self.state.data.identity, k, val.strip())
             self.state.save()
         summary = v.get("summary") or "我对自己又多了一点了解。"
+        async with self.state.lock:
+            self.state.set_thought(summary, "beta_l", "自省")
+            self.state.save()
         await self._mem_draft(f"自省：{summary}", "βL", tags=["自我定义"])
         return summary
 
@@ -578,6 +590,10 @@ class SanhunQipo(Star):
             self.state.apply_appraisal({"开心": 3, "舒适": 2})
             self.state.save()
         kind, title, content = idea.get("kind"), idea.get("title", ""), idea["content"]
+        kind_name = {"poem": "一首诗", "story": "一个小故事", "drawing": "一幅画", "musing": "一段思考", "building": "一座建筑"}.get(kind, "一件作品")
+        async with self.state.lock:
+            self.state.set_thought(f"想做{kind_name}：《{title}》" if title else f"想做{kind_name}", "beta_r", "无聊时创作")
+            self.state.save()
         await self._mem_draft(f"无聊时我创作了《{title}》（{kind}）：{content[:300]}", "βR", tags=["创作"])
 
         if kind == "building" and can_build:

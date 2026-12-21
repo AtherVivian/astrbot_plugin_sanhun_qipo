@@ -47,6 +47,23 @@
         </g>
       </svg>
       <div class="home-foot" id="homeFoot"></div>
+
+      <!-- 右侧：当前念头 + 七魄雷达图 -->
+      <aside class="mind" id="mind" aria-label="当前念头与七魄">
+        <div class="mind-block">
+          <div class="mind-title"><i class="anchor"></i>当前念头</div>
+          <div class="thought" id="thought" aria-live="polite">
+            <p id="thoughtText"></p>
+            <div class="thought-meta" id="thoughtMeta"></div>
+          </div>
+          <ul class="thought-trail" id="thoughtTrail"></ul>
+        </div>
+        <div class="mind-block">
+          <div class="mind-title"><i class="anchor"></i>七魄</div>
+          <svg id="radar" viewBox="-160 -152 320 312" role="img" aria-label="七魄雷达图"></svg>
+          <div class="radar-note">实线：此刻 · 虚线：平静时</div>
+        </div>
+      </aside>
     </section>
 
     <!-- ===== 本我 / 自我 / 超我 ===== -->

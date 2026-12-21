@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 from astrbot.api import logger
 from astrbot.api.web import PluginUploadFile, error_response, json_response, request
 
-from .state import EMOTIONS
+from .state import EMOTION_BASELINE, EMOTIONS
 
 if TYPE_CHECKING:
     from ..main import SanhunQipo
@@ -108,7 +108,10 @@ class StarMapApi:
         return json_response({
             "name": s.data.identity.name,
             "mode": s.mode(),
-            "emotions": [{"name": e, "value": round(s.data.emotions[e], 1)} for e in EMOTIONS],
+            "emotions": [{"name": e, "value": round(s.data.emotions[e], 1), "baseline": EMOTION_BASELINE[e]} for e in EMOTIONS],
+            "thought": s.current_thought(),
+            "thoughts": list(reversed(s.data.thoughts[:-1]))[:4],
+            "now": time.time(),
             "souls": {k: {"title": v[0], "code": v[1]} for k, v in SOUL_NAMES.items()},
         })
 

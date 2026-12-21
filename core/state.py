@@ -40,6 +40,8 @@ APPRAISAL_RULES: dict[str, dict[str, float]] = {
 }
 APPRAISAL_KEYS = list(APPRAISAL_RULES.keys())
 
+THOUGHT_HISTORY = 6
+
 MODE_AWAKE = "AWAKE"  # 在线、清醒：允许累计无聊值、自主创作
 MODE_ASLEEP = "ASLEEP"  # 睡眠：冻结无聊值、禁止主动说话
 MODE_AUTOPILOT = "WORLD_AUTOPILOT"  # MC 离线：只跑生理与生存规则
@@ -117,6 +119,8 @@ class SoulData:
     last_desire_review: float = 0.0
     last_proactive: float = 0.0
     desires: list[Desire] = field(default_factory=list)
+    # 当前念头：最近一次心里闪过的想法 {"text", "source": alpha/beta_l/beta_r, "context", "at"}；history 为最近几条
+    thoughts: list[dict] = field(default_factory=list)
 
 
 class SoulState:
@@ -151,6 +155,7 @@ class SoulState:
             if k in raw:
                 setattr(d, k, raw[k])
         d.desires = [Desire(**x) for x in raw.get("desires", [])]
+        d.thoughts = [t for t in raw.get("thoughts", []) if isinstance(t, dict) and t.get("text")][-THOUGHT_HISTORY:]
         return d
 
     def save(self) -> None:
@@ -170,6 +175,19 @@ class SoulState:
         if self.mc_enabled and not self.mc_online():
             return MODE_AUTOPILOT
         return MODE_AWAKE
+
+    # ---------- 当前念头 ----------
+    def set_thought(self, text: str, source: str, context: str = "") -> None:
+        text = (text or "").strip().strip("“”\"")
+        if not text:
+            return
+        if len(text) > 120:
+            text = text[:119] + "…"
+        self.data.thoughts.append({"text": text, "source": source, "context": context, "at": time.time()})
+        self.data.thoughts = self.data.thoughts[-THOUGHT_HISTORY:]
+
+    def current_thought(self) -> dict | None:
+        return self.data.thoughts[-1] if self.data.thoughts else None
 
     # ---------- 七魄 ----------
     def decay_emotions(self, rate_per_hour: float) -> None:

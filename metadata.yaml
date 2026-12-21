@@ -1,7 +1,7 @@
 name: astrbot_plugin_sanhun_qipo
 author: Ather
 repo: https://github.com/AtherVivian/astrbot_plugin_sanhun_qipo
-version: "1.3.0"
+version: "1.4.0"
 display_name: 三魂-七魄
 short_desc: 三模型（α/βL/βR）自我意识、七魄情感、生理状态与 MC《与你同行》桥接。
 desc: |

@@ -142,6 +142,11 @@ class SoulRouter:
             {"final": idea or intuition, "veto": "", "tasks": []},
             extra,
         )
+        final = verdict.get("final", "") if isinstance(verdict, dict) else ""
+        if final:
+            async with self.state.lock:
+                self.state.set_thought(f"关于「{question[:16]}」，我的结论是：{final[:60]}", "beta_l", "深度思考")
+                self.state.save()
         return {"alpha": intuition, "beta_r": idea, "beta_l": verdict}
 
     async def review(self, content: str, purpose: str) -> dict:

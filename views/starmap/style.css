@@ -196,3 +196,50 @@ button { font: inherit; color: inherit; }
 }
 #map { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 #map.grabbing, #map.grabbing .node { cursor: grabbing; }
+
+/* ---------- 右侧：当前念头 + 七魄 ---------- */
+#home #map { width: calc(100% - 330px); }
+.mind {
+  position: absolute; right: 2vw; top: 50%; transform: translateY(-50%);
+  width: 300px; max-height: 94vh; display: flex; flex-direction: column; gap: 26px; z-index: 3;
+  user-select: none; -webkit-user-select: none;
+}
+.mind-title { display: flex; align-items: center; gap: 10px; font-size: 21px; letter-spacing: 2px; margin-bottom: 12px; }
+.thought {
+  position: relative; padding: 16px 18px 12px; border-radius: 20px;
+  background: rgba(14, 12, 26, 0.72); border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 0 28px rgba(140, 100, 230, 0.18); backdrop-filter: blur(3px);
+}
+.thought::before {
+  content: ""; position: absolute; left: 26px; top: -7px; width: 12px; height: 12px; transform: rotate(45deg);
+  background: rgba(14, 12, 26, 0.95); border-left: 1px solid rgba(255, 255, 255, 0.22); border-top: 1px solid rgba(255, 255, 255, 0.22);
+}
+.thought p { margin: 0; font-size: 17px; line-height: 1.7; min-height: 1.7em; word-break: break-word; }
+.thought p.empty { color: rgba(255, 255, 255, 0.5); font-size: 14px; }
+.thought p .caret { display: inline-block; width: 2px; height: 1em; background: #cfc8ff; margin-left: 2px; vertical-align: -2px; animation: blink 0.9s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.thought-meta { margin-top: 8px; font-size: 12px; color: rgba(255, 255, 255, 0.5); display: flex; gap: 8px; align-items: center; }
+.thought-meta .who { padding: 1px 8px; border-radius: 10px; border: 1px solid currentColor; }
+.thought-trail { list-style: none; margin: 10px 0 0; padding: 0 4px; display: flex; flex-direction: column; gap: 6px; }
+.thought-trail li { font-size: 13px; line-height: 1.5; color: rgba(255, 255, 255, 0.42); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thought-trail li:nth-child(2) { opacity: 0.75; }
+.thought-trail li:nth-child(3) { opacity: 0.5; }
+#radar { width: 100%; height: auto; display: block; overflow: visible; }
+#radar .grid { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 1; }
+#radar .axis { stroke: rgba(255, 255, 255, 0.2); stroke-width: 1; }
+#radar .base { fill: none; stroke: rgba(255, 255, 255, 0.45); stroke-width: 1.2; stroke-dasharray: 3 4; }
+#radar .shape { fill: url(#radarFill); stroke: #e6dcff; stroke-width: 1.8; filter: drop-shadow(0 0 8px rgba(170, 130, 255, 0.6)); }
+#radar .lbl { fill: #f2f2f4; font-size: 16px; text-anchor: middle; dominant-baseline: middle; }
+#radar .val { fill: rgba(255, 255, 255, 0.55); font-size: 11px; text-anchor: middle; dominant-baseline: middle; }
+.radar-note { text-align: center; font-size: 12px; color: rgba(255, 255, 255, 0.4); margin-top: 2px; }
+
+@media (max-width: 900px) {
+  #home #map { width: calc(100% - 240px); }
+  .mind { right: 10px; width: 220px; gap: 12px; }
+  .thought-trail, .radar-note { display: none; }
+  .thought p { font-size: 14px; }
+  .mind-title { font-size: 16px; margin-bottom: 6px; }
+}
+@media (max-height: 640px) {
+  .thought-trail { display: none; }
+}
