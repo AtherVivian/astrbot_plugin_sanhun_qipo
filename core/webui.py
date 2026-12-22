@@ -112,6 +112,7 @@ class StarMapApi:
             "thought": s.current_thought(),
             "thoughts": list(reversed(s.data.thoughts[:-1]))[:4],
             "now": time.time(),
+            "context": self.p.context_meter.snapshot(),
             "souls": {k: {"title": v[0], "code": v[1]} for k, v in SOUL_NAMES.items()},
         })
 

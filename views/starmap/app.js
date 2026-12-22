@@ -535,7 +535,7 @@ function renderThought() {
     meta.innerHTML = `<span class="who" style="color:${tag.color}">${esc(tag.name)}</span><span>${esc(t.context || "")}</span><span>· ${when}</span>`;
   }
   $("thoughtTrail").innerHTML = (o.thoughts || [])
-    .slice(0, 3)
+    .slice(0, 2)
     .map((x) => `<li title="${esc(x.text)}">${esc(x.text)}</li>`)
     .join("");
 }
@@ -627,9 +627,49 @@ function renderRadar() {
   requestAnimationFrame(step);
 }
 
+function fmtTokens(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M";
+  if (n >= 1000) return (n / 1000).toFixed(n >= 1e5 ? 0 : 1) + "k";
+  return String(n);
+}
+function ctxColor(r) {
+  return r >= 0.85 ? "linear-gradient(90deg,#e0567a,#ff7a6b)" : r >= 0.6 ? "linear-gradient(90deg,#c99a4a,#f0c86b)" : "linear-gradient(90deg,#7b5ad8,#c3a6ff)";
+}
+
+/** 上下文占用：最近对话的会话在最上面，其余会话用细条列在下面 */
+function renderContext() {
+  const o = state.overview || {};
+  const list = o.context || [];
+  const box = $("ctx");
+  if (!list.length) {
+    box.innerHTML = '<div class="empty">还没有记录。下一次对话结束后就会显示。</div>';
+    return;
+  }
+  const now = o.now || Date.now() / 1000;
+  const pct = (s) => Math.min(1, s.limit ? s.used / s.limit : 0);
+  const m = list[0];
+  const r = pct(m);
+  box.innerHTML = `<div class="ctx-main" title="${esc(m.session)}">
+      <div class="nums"><b>${fmtTokens(m.used)} / ${fmtTokens(m.limit)}</b><span>${Math.round(r * 100)}%</span></div>
+      <div class="ctx-bar"><i style="width:${(r * 100).toFixed(1)}%;background:${ctxColor(r)}"></i></div>
+      <div class="sub"><span>${esc(m.session)}</span><span>${esc(m.model || "")} · ${ago(Math.max(0, now - m.at))}</span></div>
+    </div>` +
+    (list.length > 1
+      ? `<div class="ctx-more">${list
+          .slice(1, 3)
+          .map((s) => {
+            const k = pct(s);
+            return `<div class="row2" title="${esc(s.session)}：${s.used} / ${s.limit} tokens"><span>${esc(s.session)}</span>
+              <div class="ctx-bar"><i style="width:${(k * 100).toFixed(1)}%;background:${ctxColor(k)}"></i></div><span>${Math.round(k * 100)}%</span></div>`;
+          })
+          .join("")}</div>`
+      : "");
+}
+
 function renderMind() {
   renderThought();
   renderRadar();
+  renderContext();
 }
 
 // ---------------- 转场 ----------------
