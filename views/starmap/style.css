@@ -201,7 +201,7 @@ button { font: inherit; color: inherit; }
 #home #map { width: calc(100% - 330px); }
 .mind {
   position: absolute; right: 2vw; top: 50%; transform: translateY(-50%);
-  width: 300px; max-height: 96vh; display: flex; flex-direction: column; gap: 16px; z-index: 3;
+  width: 300px; max-height: 94vh; display: flex; flex-direction: column; gap: 26px; z-index: 3;
   user-select: none; -webkit-user-select: none;
 }
 .mind-title { display: flex; align-items: center; gap: 10px; font-size: 21px; letter-spacing: 2px; margin-bottom: 12px; }
@@ -224,7 +224,7 @@ button { font: inherit; color: inherit; }
 .thought-trail li { font-size: 13px; line-height: 1.5; color: rgba(255, 255, 255, 0.42); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thought-trail li:nth-child(2) { opacity: 0.75; }
 .thought-trail li:nth-child(3) { opacity: 0.5; }
-#radar { width: 100%; height: auto; max-height: 33vh; display: block; overflow: visible; }
+#radar { width: 100%; height: auto; display: block; overflow: visible; }
 #radar .grid { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 1; }
 #radar .axis { stroke: rgba(255, 255, 255, 0.2); stroke-width: 1; }
 #radar .base { fill: none; stroke: rgba(255, 255, 255, 0.45); stroke-width: 1.2; stroke-dasharray: 3 4; }
@@ -242,22 +242,4 @@ button { font: inherit; color: inherit; }
 }
 @media (max-height: 640px) {
   .thought-trail { display: none; }
-}
-
-.ctx { font-size: 13px; color: rgba(255, 255, 255, 0.6); }
-.ctx .empty { color: rgba(255, 255, 255, 0.45); }
-.ctx-main .nums { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
-.ctx-main .nums b { font-size: 18px; font-weight: 500; color: #f2f2f4; }
-.ctx-bar { position: relative; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
-.ctx-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; transition: width 0.7s ease, background 0.4s; }
-.ctx-main .sub { margin-top: 6px; display: flex; flex-direction: column; gap: 2px; }
-.ctx-main .sub span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ctx-more { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
-.ctx-more .row2 { display: grid; grid-template-columns: minmax(0, 1fr) 70px 38px; gap: 8px; align-items: center; font-size: 12px; color: rgba(255, 255, 255, 0.45); }
-.ctx-more .row2 span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ctx-more .ctx-bar { height: 4px; }
-.ctx-more .row2 span:last-child { text-align: right; }
-@media (max-height: 700px) {
-  .radar-note { display: none; }
-  .ctx-more { display: none; }
 }

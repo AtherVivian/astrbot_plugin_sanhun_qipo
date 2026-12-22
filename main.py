@@ -17,7 +17,6 @@ from astrbot.api.util import get_astrbot_plugin_data_path
 from astrbot.core.star.filter.command import GreedyStr
 
 from .core.blueprint import expand
-from .core.context_meter import ContextMeter
 from .core.gate import PolicyGate
 from .core.mc_bridge import McBridge
 from .core.scheduler import P0, P1, P2, P3, PriorityScheduler
@@ -94,7 +93,6 @@ class SanhunQipo(Star):
         self.router = SoulRouter(context, config, self.state)
         self.gate = PolicyGate(config, self.state)
         self.scheduler = PriorityScheduler()
-        self.context_meter = ContextMeter(context)
         self.bridge: McBridge | None = None
         self._loop_task: asyncio.Task | None = None
         self._seen_event_ids: list[str] = []
@@ -267,14 +265,6 @@ class SanhunQipo(Star):
         user_text = event.message_str or ""
         reply = (resp.completion_text or "") if resp else ""
         asyncio.create_task(self._appraise(user_text, reply, umo=event.unified_msg_origin))
-        asyncio.create_task(self._record_context(event.unified_msg_origin, resp))
-
-    async def _record_context(self, umo: str, resp) -> None:
-        await asyncio.sleep(3)  # 等 AstrBot 把这一轮对话和 token 用量存进对话记录
-        try:
-            await self.context_meter.record(umo, resp)
-        except Exception as e:  # noqa: BLE001
-            logger.debug(f"[三魂] 记录上下文占用失败：{e}")
 
     async def _appraise(self, user_text: str, reply: str, context: str = "聊天", umo: str = "") -> None:
         mode = self.config.get("emotion_appraisal", "llm")
