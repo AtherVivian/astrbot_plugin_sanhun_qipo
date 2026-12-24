@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>与你同行</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="stars" aria-hidden="true"></div>
+    <div class="wrap">
+      <h1>与你同行 <span class="dot" id="dot"></span><small id="headline">正在连接……</small></h1>
+      <div class="col">
+        <section class="card">
+          <h2>AI 当前状态</h2>
+          <div class="who">
+            <div class="avatar" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="#f0c86b" stroke="#f0c86b"/></svg>
+            </div>
+            <div>
+              <div class="n" id="name">—</div>
+              <div class="s" id="where"></div>
+            </div>
+          </div>
+          <div class="doing" id="doing"></div>
+        </section>
+        <section class="card">
+          <h2>身体</h2>
+          <div class="bars" id="bars"></div>
+        </section>
+        <section class="card grow">
+          <h2>最近发生的事</h2>
+          <ul class="ev" id="events"></ul>
+        </section>
+      </div>
+      <div class="col">
+        <section class="card">
+          <h2>在线玩家</h2>
+          <div class="players" id="players"></div>
+          <p class="tip">点玩家名字，让它过去跟着那个人。</p>
+        </section>
+        <section class="card">
+          <h2>设置</h2>
+          <form id="settings" autocomplete="off"></form>
+          <div class="btns">
+            <button type="button" class="btn" id="check">检查连接</button>
+            <button type="button" class="btn" id="stop">让它停下</button>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div class="toast" id="toast" hidden></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

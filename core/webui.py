@@ -41,9 +41,9 @@ SOUL_SETTINGS: dict[str, list[tuple]] = {
         ("desire_review_hours", "心愿复盘间隔", "int", "α 整理“欲”（想做而没做的事）的间隔。", "小时", (1, 168)),
         ("emotion_appraisal", "七魄评估方式", "select", "llm：每轮对话后由 α 评估一次；rule：只用关键词；off：关闭。", "", ["llm", "rule", "off"]),
         ("emotion_decay_per_hour", "情绪回落速度", "float", "每小时向基线回落的比例（0–1）。爱与欲不会自然回落。", "", (0, 1)),
-        ("mc_enabled", "启用 MC 桥接", "bool", "与 Minecraft《与你同行》模组同步。修改后需重载插件。", "", None),
-        ("mc_port", "桥接端口", "int", "模组配置里填写同一端口。修改后需重载插件。", "", (1, 65535)),
-        ("mc_token", "桥接密钥", "secret", "模组配置里填写同一密钥。修改后需重载插件。", "", None),
+        ("mc_enabled", "启用 MC 桥接", "bool", "与 Minecraft《与你同行》模组同步。保存后桥接会自动重启。", "", None),
+        ("mc_port", "桥接端口", "int", "模组配置里填写同一端口。保存后桥接会自动重启。", "", (1, 65535)),
+        ("mc_token", "桥接密钥", "secret", "模组配置里填写同一密钥。保存后桥接会自动重启。", "", None),
         ("mc_offline_seconds", "离线判定", "int", "超过这么久没有收到模组同步，就视为 MC 离线。", "秒", (5, 3600)),
     ],
     "beta_l": [

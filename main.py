@@ -22,6 +22,7 @@ from .core.mc_bridge import McBridge
 from .core.scheduler import P0, P1, P2, P3, PriorityScheduler
 from .core.souls import SoulRouter, effort_hint, parse_json
 from .core.webui import StarMapApi
+from .core.withyou_page import McPanel, WithYouApi, event_text
 from .core.state import APPRAISAL_KEYS, EMOTIONS, MODE_AWAKE, Identity, SoulState
 
 PLUGIN_NAME = "astrbot_plugin_sanhun_qipo"
@@ -102,8 +103,12 @@ class SanhunQipo(Star):
         self._last_reflection = 0.0
         self._mc_inventory: dict = {}
         self.starmap = StarMapApi(self, PLUGIN_NAME, data_dir / "images")
+        # “与你同行”页面：MC 伙伴的实时状态（只存内存）
+        self.mc_panel = McPanel()
+        self.withyou = WithYouApi(self, PLUGIN_NAME)
         if hasattr(context, "register_web_api"):
             self.starmap.register()
+            self.withyou.register()
 
     # ================= 生命周期 =================
     async def initialize(self) -> None:
@@ -121,6 +126,26 @@ class SanhunQipo(Star):
                 logger.error(f"[三魂] 桥接端口启动失败：{e}")
                 self.bridge = None
         self._loop_task = asyncio.create_task(self._background_loop())
+
+    async def _restart_bridge(self) -> None:
+        """页面上改了桥接开关/端口/密钥后，重启桥接服务，不用重载插件。"""
+        if self.bridge:
+            await self.bridge.stop()
+            self.bridge = None
+        if not self.config.get("mc_enabled", True):
+            logger.info("[三魂] 《与你同行》桥接已关闭")
+            return
+        bridge = McBridge(
+            self.config.get("mc_host", "0.0.0.0"),
+            int(self.config.get("mc_port", 6190)),
+            str(self.config.get("mc_token", "")),
+            self._on_mc_sync,
+        )
+        try:
+            await bridge.start()
+            self.bridge = bridge
+        except OSError as e:
+            logger.error(f"[三魂] 桥接端口启动失败：{e}")
 
     async def terminate(self) -> None:
         if self._loop_task:
@@ -158,6 +183,10 @@ class SanhunQipo(Star):
         """星图页面实时保存设置后调用。"""
         if key == "mc_offline_seconds":
             self.state.mc_offline_seconds = int(self.config.get(key, 60))
+        if key == "mc_enabled":
+            self.state.mc_enabled = bool(self.config.get(key, True))
+        if key in ("mc_enabled", "mc_port", "mc_token"):
+            asyncio.create_task(self._restart_bridge())
 
     async def auto_define(self, fields: list[str], ref_image: Path | None = None) -> list[str] | None:
         """让 AI 自己决定自我设定：βR 构思，要求与经历、记忆自洽。返回实际修改的字段。"""
@@ -668,6 +697,9 @@ class SanhunQipo(Star):
     # ================= MC 同步处理 =================
     async def _on_mc_sync(self, payload: dict) -> None:
         comp = payload.get("companion") or {}
+        self.mc_panel.companion = comp
+        if isinstance(payload.get("world"), dict):
+            self.mc_panel.world = payload["world"]
         async with self.state.lock:
             p = self.state.data.physiology
             # 只有伙伴真的在世界里才算 MC 在线；伙伴死亡/未召唤时按离线（WORLD_AUTOPILOT）处理
@@ -696,6 +728,7 @@ class SanhunQipo(Star):
                     continue
                 self._seen_event_ids.append(eid)
                 self._seen_event_ids = self._seen_event_ids[-500:]
+            self.mc_panel.log(str(ev.get("type", "")), event_text(str(ev.get("type", "")), ev.get("data") or {}))
             await self._route_mc_event(ev)
 
     async def _route_mc_event(self, ev: dict) -> None:
@@ -830,7 +863,7 @@ class SanhunQipo(Star):
         await self._mc_say(line)
 
     # ================= 外发（全部经过 Policy Gate） =================
-    async def _push_action(self, action: dict) -> bool:
+    async def _push_action(self, action: dict, source: str = "") -> bool:
         if not self.bridge:
             return False
         r = self.gate.check_action(action)
@@ -838,6 +871,10 @@ class SanhunQipo(Star):
             logger.info(f"[三魂] Policy Gate 拦截动作 {action.get('type')}：{r.reason}")
             return False
         await self.bridge.push(action)
+        if action.get("type") == "say":
+            self.mc_panel.log("say", f"我说：“{action.get('text', '')}”")
+        else:
+            self.mc_panel.set_doing(action, source)
         return True
 
     async def _mc_say(self, text: str) -> None:

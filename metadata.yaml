@@ -1,7 +1,7 @@
 name: astrbot_plugin_sanhun_qipo
 author: Ather
 repo: https://github.com/AtherVivian/astrbot_plugin_sanhun_qipo
-version: "1.4.0"
+version: "1.6.0"
 display_name: 三魂-七魄
 short_desc: 三模型（α/βL/βR）自我意识、七魄情感、生理状态与 MC《与你同行》桥接。
 desc: |
@@ -16,3 +16,8 @@ views:
     title: 三魂七魄
     description: 星图主页：七魄数值、三魂（本我/自我/超我）设置与“我”的自我设定
     icon: views/starmap/icon.svg
+  - name: withyou
+    target: plugin_page
+    title: 与你同行
+    description: MC 伙伴的当前状态、身体数值、最近发生的事、在线玩家和桥接设置
+    icon: views/withyou/icon.svg
